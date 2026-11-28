@@ -35,11 +35,7 @@ export const uploadContent = async (contentData, file) => {
     formData.append("file", file);
   }
 
-  const response = await api.post("/content/upload", formData, {
-    headers: {
-      "Content-Type": undefined, // Let the browser set multipart boundary
-    },
-  });
+  const response = await api.post("/content/upload", formData);
 
   return response.data;
 };

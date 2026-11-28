@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { loginUser } from "../services/api";
+import { API_BASE_URL, login as loginUser } from "../services/api";
 import { academicImages } from "../assets/images/imageUrls";
 
 function Login() {
@@ -45,7 +45,7 @@ function Login() {
     setIsLoading(true);
 
     try {
-      // Connect to Auth Service on port 8081
+      // Connect to Auth Service via API Gateway
       await loginUser(
         {
           username: formData.username.trim(),
@@ -66,7 +66,7 @@ function Login() {
         }
       } else if (err.request) {
         setErrorMessage(
-          "Cannot connect to Authentication Service (http://localhost:8081). Please verify backend is running."
+          `Cannot connect to Authentication Service (${API_BASE_URL}). Please verify backend is running.`
         );
       } else {
         setErrorMessage(err.message || "An unexpected error occurred. Please try again.");

@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import FeatureCard from "../components/FeatureCard";
-import { getUser } from "../services/api";
+import { API_BASE_URL, getCurrentUser as getUser } from "../services/api";
 
 function Dashboard() {
   const initialUser = getUser();
@@ -326,7 +326,7 @@ function Dashboard() {
                 <span className="font-semibold">Target Service:</span> {activeModal.service}
               </p>
               <p>
-                <span className="font-semibold">Backend Port:</span> http://localhost:{activeModal.port}
+                <span className="font-semibold">API Gateway:</span> {API_BASE_URL}
               </p>
               <p className="text-slate-500 pt-1 border-t border-slate-200">
                 This feature connects to {activeModal.service} via the API Gateway in subsequent project phases.

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { registerUser } from "../services/api";
+import { API_BASE_URL, register as registerUser } from "../services/api";
 import { academicImages } from "../assets/images/imageUrls";
 
 function Register() {
@@ -52,7 +52,7 @@ function Register() {
     setIsLoading(true);
 
     try {
-      // Connect to Auth Service on port 8081
+      // Connect to Auth Service via API Gateway
       await registerUser({
         username: formData.username,
         email: formData.email,
@@ -77,7 +77,7 @@ function Register() {
         );
       } else if (err.request) {
         setErrorMessage(
-          "Cannot reach Authentication Service (http://localhost:8081). Please ensure backend is running."
+          `Cannot reach Authentication Service (${API_BASE_URL}). Please ensure backend is running.`
         );
       } else {
         setErrorMessage(err.message || "An error occurred during registration.");

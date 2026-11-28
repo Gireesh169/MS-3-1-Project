@@ -12,7 +12,7 @@ export function AuthProvider({ children }) {
     const storedUser = authService.getCurrentUser();
     const storedToken = authService.getToken();
 
-    if (storedToken && storedUser) {
+    if (authService.isLoggedIn() && storedUser) {
       setUser(storedUser);
       setToken(storedToken);
     } else {
