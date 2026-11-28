@@ -230,7 +230,7 @@ services:
     networks:
       - scholarsphere-net
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:${API_GATEWAY_PORT:-8090}/v3/api-docs/swagger-config >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:${API_GATEWAY_PORT:-8090}/actuator/health >/dev/null || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5

@@ -49,9 +49,11 @@ public class SecurityConfig {
             )
 
             .authorizeHttpRequests(auth -> auth
+                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                 .requestMatchers(
                     "/api/auth/register",
                     "/api/auth/login",
+                    "/error",
                     "/v3/api-docs/**",
                     "/swagger-ui/**",
                     "/swagger-ui.html"

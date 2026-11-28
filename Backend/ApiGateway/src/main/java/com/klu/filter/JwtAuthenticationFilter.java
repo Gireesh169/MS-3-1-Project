@@ -29,6 +29,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
     private static final List<String> PUBLIC_PREFIXES = List.of(
             "/api/auth/",
+            "/actuator/health",
             "/fallback/",
             "/v3/api-docs",
             "/swagger-ui",

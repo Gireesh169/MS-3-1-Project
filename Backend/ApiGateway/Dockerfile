@@ -37,6 +37,6 @@ EXPOSE 8090
 ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom"
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=45s --retries=5 \
-    CMD curl -fsS http://localhost:${SERVER_PORT:-8090}/v3/api-docs/swagger-config >/dev/null || exit 1
+    CMD curl -fsS http://localhost:${SERVER_PORT:-8090}/actuator/health >/dev/null || exit 1
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
