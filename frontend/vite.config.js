@@ -6,6 +6,7 @@ export default defineConfig(({ mode }) => {
   const apiTarget = env.VITE_API_BASE_URL || 'https://scholarsphere.duckdns.org';
 
   return {
+    base: '/',
     plugins: [react()],
     server: {
       port: 5173,
