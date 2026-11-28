@@ -1,0 +1,31 @@
+# Compiled artifacts and local build output
+target/
+*.jar
+*.war
+*.ear
+*.class
+
+# IDE and OS metadata
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+.DS_Store
+
+# Logs and local env/secrets
+*.log
+logs/
+.env
+.env.*
+*.env
+
+# Runtime uploads
+uploads/
+
+# Git
+.git/
+.gitignore
+.gitattributes

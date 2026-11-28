@@ -1,0 +1,248 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: scholarsphere-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      AUTH_DB_NAME: ${AUTH_DB_NAME:-SOA-AUTH}
+      CONTENT_DB_NAME: ${CONTENT_DB_NAME:-SOA-CONTENT}
+      ACCESS_DB_NAME: ${ACCESS_DB_NAME:-SOA-ACCESS}
+      USAGE_DB_NAME: ${USAGE_DB_NAME:-SOA-USAGE}
+    expose:
+      - "${POSTGRES_PORT:-5432}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres-init/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+    networks:
+      - scholarsphere-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  eureka-server:
+    build:
+      context: ./EurekaServer
+      dockerfile: Dockerfile
+    image: scholarsphere/eureka-server:latest
+    container_name: scholarsphere-eureka
+    restart: unless-stopped
+    environment:
+      SPRING_APPLICATION_NAME: EurekaServer
+      SERVER_PORT: ${EUREKA_PORT:-8761}
+      EUREKA_INSTANCE_HOSTNAME: eureka-server
+      EUREKA_CLIENT_REGISTER_WITH_EUREKA: "false"
+      EUREKA_CLIENT_FETCH_REGISTRY: "false"
+      JAVA_OPTS: ${JAVA_OPTS:--XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom}
+    expose:
+      - "${EUREKA_PORT:-8761}"
+    networks:
+      - scholarsphere-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:${EUREKA_PORT:-8761}/eureka/apps >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  authentication-service:
+    build:
+      context: ./AuthenticationService
+      dockerfile: Dockerfile
+    image: scholarsphere/authentication-service:latest
+    container_name: scholarsphere-auth-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      SPRING_APPLICATION_NAME: AUTHENTICATIONSERVICE
+      SERVER_PORT: ${AUTH_SERVICE_PORT:-8081}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:${POSTGRES_PORT:-5432}/${AUTH_DB_NAME:-SOA-AUTH}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?POSTGRES_USER must be set in .env}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      SPRING_JPA_SHOW_SQL: ${JPA_SHOW_SQL:-false}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-900000}
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:${EUREKA_PORT:-8761}/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_HOSTNAME: authentication-service
+      JAVA_OPTS: ${JAVA_OPTS:--XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom}
+    expose:
+      - "${AUTH_SERVICE_PORT:-8081}"
+    networks:
+      - scholarsphere-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:${AUTH_SERVICE_PORT:-8081}/v3/api-docs >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+
+  content-service:
+    build:
+      context: ./ContentService
+      dockerfile: Dockerfile
+    image: scholarsphere/content-service:latest
+    container_name: scholarsphere-content-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      SPRING_APPLICATION_NAME: CONTENT-SERVICE
+      SERVER_PORT: ${CONTENT_SERVICE_PORT:-8082}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:${POSTGRES_PORT:-5432}/${CONTENT_DB_NAME:-SOA-CONTENT}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?POSTGRES_USER must be set in .env}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      SPRING_JPA_SHOW_SQL: ${JPA_SHOW_SQL:-false}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:${EUREKA_PORT:-8761}/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_HOSTNAME: content-service
+      JAVA_OPTS: ${JAVA_OPTS:--XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom}
+    expose:
+      - "${CONTENT_SERVICE_PORT:-8082}"
+    volumes:
+      - content_uploads:/app/uploads
+    networks:
+      - scholarsphere-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:${CONTENT_SERVICE_PORT:-8082}/v3/api-docs >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+
+  access-service:
+    build:
+      context: ./AccessService
+      dockerfile: Dockerfile
+    image: scholarsphere/access-service:latest
+    container_name: scholarsphere-access-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      SPRING_APPLICATION_NAME: ACCESS-SERVICE
+      SERVER_PORT: ${ACCESS_SERVICE_PORT:-8083}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:${POSTGRES_PORT:-5432}/${ACCESS_DB_NAME:-SOA-ACCESS}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?POSTGRES_USER must be set in .env}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      SPRING_JPA_SHOW_SQL: ${JPA_SHOW_SQL:-false}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:${EUREKA_PORT:-8761}/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_HOSTNAME: access-service
+      JAVA_OPTS: ${JAVA_OPTS:--XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom}
+    expose:
+      - "${ACCESS_SERVICE_PORT:-8083}"
+    networks:
+      - scholarsphere-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:${ACCESS_SERVICE_PORT:-8083}/v3/api-docs >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+
+  usage-service:
+    build:
+      context: ./UsageService
+      dockerfile: Dockerfile
+    image: scholarsphere/usage-service:latest
+    container_name: scholarsphere-usage-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      SPRING_APPLICATION_NAME: USAGE-SERVICE
+      SERVER_PORT: ${USAGE_SERVICE_PORT:-8084}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:${POSTGRES_PORT:-5432}/${USAGE_DB_NAME:-SOA-USAGE}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?POSTGRES_USER must be set in .env}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      SPRING_JPA_SHOW_SQL: ${JPA_SHOW_SQL:-false}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:${EUREKA_PORT:-8761}/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_HOSTNAME: usage-service
+      JAVA_OPTS: ${JAVA_OPTS:--XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom}
+    expose:
+      - "${USAGE_SERVICE_PORT:-8084}"
+    networks:
+      - scholarsphere-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:${USAGE_SERVICE_PORT:-8084}/v3/api-docs >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+
+  api-gateway:
+    build:
+      context: ./ApiGateway
+      dockerfile: Dockerfile
+    image: scholarsphere/api-gateway:latest
+    container_name: scholarsphere-api-gateway
+    restart: unless-stopped
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      authentication-service:
+        condition: service_healthy
+      content-service:
+        condition: service_healthy
+      access-service:
+        condition: service_healthy
+      usage-service:
+        condition: service_healthy
+    environment:
+      SPRING_APPLICATION_NAME: APIGATEWAY
+      SERVER_PORT: ${API_GATEWAY_PORT:-8090}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:${EUREKA_PORT:-8761}/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_HOSTNAME: api-gateway
+      EUREKA_CLIENT_REGISTRY_FETCH_INTERVAL_SECONDS: 3
+      JAVA_OPTS: ${JAVA_OPTS:--XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom}
+    ports:
+      - "${API_GATEWAY_PORT:-8090}:${API_GATEWAY_PORT:-8090}"
+    networks:
+      - scholarsphere-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:${API_GATEWAY_PORT:-8090}/v3/api-docs/swagger-config >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+
+networks:
+  scholarsphere-net:
+    driver: bridge
+    name: scholarsphere-network
+
+volumes:
+  postgres_data:
+    name: scholarsphere_postgres_data
+  content_uploads:
+    name: scholarsphere_content_uploads
